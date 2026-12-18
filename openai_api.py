@@ -85,8 +85,8 @@ def test_connection() -> None:
     logger.info("Conexão com a API autenticada.")
 
 
-def ask(question: str) -> str:
-    """Envia uma pergunta ao modelo e devolve a resposta em texto."""
+def ask(question: str, system_prompt: str | None = None) -> str:
+    """Envia uma mensagem ao modelo e devolve a resposta em texto."""
     question = question.strip()
     if not question:
         raise OpenAIAPIError("Digite uma pergunta antes de enviar.")
@@ -97,13 +97,18 @@ def ask(question: str) -> str:
             "Não encontrei OPENAI_API_KEY. Confira o arquivo .env na pasta do projeto."
         )
 
+    messages = []
+    if system_prompt:
+        messages.append({"role": "developer", "content": system_prompt})
+    messages.append({"role": "user", "content": question})
+
     result = _api_request(
         "/chat/completions",
         api_key,
         {
             "model": MODEL,
-            "messages": [{"role": "user", "content": question}],
-            "max_completion_tokens": 500,
+            "messages": messages,
+            "max_completion_tokens": 300,
         },
     )
 

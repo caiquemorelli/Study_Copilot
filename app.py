@@ -1,10 +1,15 @@
-"""Interface Streamlit para testar a conexão e perguntar ao copiloto."""
+"""Interface Streamlit para diagnosticar conhecimento prévio."""
 
 import logging
 
 import streamlit as st
 
-from copiloto import OpenAIAPIError, responder_pergunta, verificar_conexao
+from copiloto import (
+    OpenAIAPIError,
+    avaliar_resposta_diagnostica,
+    gerar_pergunta_diagnostica,
+    verificar_conexao,
+)
 
 
 logging.basicConfig(
@@ -14,7 +19,7 @@ logging.basicConfig(
 
 st.set_page_config(page_title="Copiloto de Estudos", page_icon="📚")
 st.title("Copiloto de Estudos")
-st.caption("Teste da conexão com a API da OpenAI")
+st.caption("Vamos começar descobrindo o que você já sabe sobre o tema.")
 
 if st.button("Testar conexão com a API"):
     with st.spinner("Verificando a chave..."):
@@ -25,19 +30,54 @@ if st.button("Testar conexão com a API"):
         else:
             st.success("Conexão autenticada.")
 
-with st.form("pergunta_form"):
-    pergunta = st.text_input("Faça uma pergunta")
-    enviar = st.form_submit_button("Perguntar")
+with st.form("tema_form"):
+    tema = st.text_input("Qual assunto você quer estudar hoje?", key="tema_input")
+    enviar_tema = st.form_submit_button("Gerar pergunta diagnóstica")
 
-if enviar:
-    if not pergunta.strip():
-        st.warning("Digite uma pergunta antes de enviar.")
+if enviar_tema:
+    if not tema.strip():
+        st.warning("Digite um tema antes de enviar.")
     else:
-        with st.spinner("Consultando o modelo..."):
+        st.session_state.tema_atual = ""
+        st.session_state.pergunta_diagnostica = ""
+        st.session_state.feedback_diagnostico = ""
+        st.session_state.resposta_diagnostica = ""
+        with st.spinner("Preparando uma pergunta sobre o tema..."):
             try:
-                resposta = responder_pergunta(pergunta)
+                pergunta_diagnostica = gerar_pergunta_diagnostica(tema.strip())
             except OpenAIAPIError as error:
                 st.error(str(error))
             else:
-                st.subheader("Resposta")
-                st.write(resposta)
+                st.session_state.tema_atual = tema.strip()
+                st.session_state.pergunta_diagnostica = pergunta_diagnostica
+
+if st.session_state.get("pergunta_diagnostica"):
+    st.subheader(f"Diagnóstico: {st.session_state.tema_atual}")
+    st.write(st.session_state.pergunta_diagnostica)
+
+    with st.form("resposta_diagnostica_form"):
+        resposta = st.text_area(
+            "Escreva sua resposta",
+            key="resposta_diagnostica",
+        )
+        enviar_resposta = st.form_submit_button("Receber feedback")
+
+    if enviar_resposta:
+        if not resposta.strip():
+            st.warning("Escreva uma resposta para receber o feedback.")
+        else:
+            with st.spinner("Analisando sua resposta..."):
+                try:
+                    feedback = avaliar_resposta_diagnostica(
+                        st.session_state.tema_atual,
+                        st.session_state.pergunta_diagnostica,
+                        resposta.strip(),
+                    )
+                except OpenAIAPIError as error:
+                    st.error(str(error))
+                else:
+                    st.session_state.feedback_diagnostico = feedback
+
+    if st.session_state.get("feedback_diagnostico"):
+        st.subheader("Feedback do diagnóstico")
+        st.write(st.session_state.feedback_diagnostico)
